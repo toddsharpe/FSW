@@ -1,0 +1,2 @@
+constants:
+  TelemetryPeriod: 100_000_000

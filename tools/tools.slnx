@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="../gsw/Common/Common.csproj" />
+  <Project Path="synth.tests/synth.tests.csproj" />
+  <Project Path="synth/synth.csproj" />
+</Solution>

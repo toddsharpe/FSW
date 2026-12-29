@@ -1,0 +1,5 @@
+name: Clamps
+inputs:
+  - { name: Release, type: bool }
+outputs:
+  - { name: clamps.closed, type: bool }

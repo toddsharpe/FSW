@@ -1,0 +1,9 @@
+name: Avionics
+inputs:
+  - { name: Chute, type: bool }
+outputs:
+  - { name: imu.accel, type: f32 }
+  - { name: imu.gyro.pitch, type: f32 }
+  - { name: imu.gyro.yaw, type: f32 }
+  - { name: imu.gyro.roll, type: f32 }
+  - { name: baro.altitude, type: f32 }

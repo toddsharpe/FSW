@@ -1,0 +1,10 @@
+<Project>
+
+	<!-- Keeps every tool's obj and bin under build/, so the tree holds only sources, and puts what publish.sh makes of each in build/tools. -->
+	<PropertyGroup>
+		<BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../build/dotnet/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+		<BaseOutputPath>$(MSBuildThisFileDirectory)../build/dotnet/bin/$(MSBuildProjectName)/</BaseOutputPath>
+		<PublishDir>$(MSBuildThisFileDirectory)../build/tools/$(MSBuildProjectName)/</PublishDir>
+	</PropertyGroup>
+
+</Project>

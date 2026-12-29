@@ -1,0 +1,24 @@
+name: hold
+trace: true
+inputs:
+  - { name: cmd.release, type: bool }
+outputs:
+  - { name: release, type: bool }
+triggers:
+  - name: release
+    command: RELEASE
+    when_all:
+      - cmd.release == true
+  - name: hold
+    command: HOLD
+    when_all:
+      - cmd.release == false
+states:
+  - name: HELD
+    transitions: { RELEASE: RELEASED }
+    sequence:
+      - { time: 0, set: { release: false } }
+  - name: RELEASED
+    transitions: { HOLD: HELD }
+    sequence:
+      - { time: 0, set: { release: true } }

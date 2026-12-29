@@ -1,0 +1,3 @@
+name: BoardIdentity
+outputs:
+  - { name: board.uid, type: "u8[12]" }

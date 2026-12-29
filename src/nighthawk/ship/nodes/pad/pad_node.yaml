@@ -1,0 +1,15 @@
+name: pad
+imports:
+  - pad_const
+cycle:
+  period: Period
+commands: pad_commands
+dispatch:
+  - block: BoardIdentity
+  - alarms: pad_alarms
+  - machine: hold
+  - block: Clamps
+    bind:
+      Release: hold.release
+telemetry:
+  - pad_telemetry

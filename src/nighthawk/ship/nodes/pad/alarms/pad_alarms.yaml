@@ -1,0 +1,7 @@
+name: pad_alarms
+imports:
+  - pad_const
+alarms:
+  - name: late_cycle
+    when_all:
+      - { T: i64, value1: cycle.latency, op: gt, value2: Period / 2, persistence: 1 }

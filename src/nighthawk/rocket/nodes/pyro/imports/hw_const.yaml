@@ -1,0 +1,3 @@
+constants:
+  supply_voltage_min: 11.0
+  supply_voltage_max: 13.0

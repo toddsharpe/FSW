@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRISM</title>
+<style>
+	:root {
+		color-scheme: light dark;
+		--bg: #ffffff;
+		--fg: #1f2328;
+		--muted: #656d76;
+		--line: #d8dee4;
+		--stripe: #f6f8fa;
+		--accent: #0969da;
+		--accent-fg: #ffffff;
+		--bad: #cf222e;
+		--good: #1a7f37;
+		--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	}
+	@media (prefers-color-scheme: dark) {
+		:root {
+			--bg: #0d1117;
+			--fg: #e6edf3;
+			--muted: #8d96a0;
+			--line: #30363d;
+			--stripe: #161b22;
+			--accent: #4493f8;
+			--accent-fg: #0d1117;
+			--bad: #f85149;
+			--good: #3fb950;
+		}
+	}
+	* { box-sizing: border-box; }
+	[hidden] { display: none !important; }
+	body {
+		display: grid;
+		grid-template-rows: auto minmax(0, 1fr);
+		height: 100vh;
+		margin: 0;
+		background: var(--bg);
+		color: var(--fg);
+		font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+	}
+	header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 10px 16px;
+		border-bottom: 1px solid var(--line);
+	}
+	h1 {
+		margin: 0;
+		font-size: 18px;
+		font-weight: 700;
+		letter-spacing: 0.12em;
+	}
+	.led {
+		display: inline-block;
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: var(--bad);
+	}
+	.led.on { background: var(--good); }
+	#status {
+		color: var(--muted);
+		font-size: 13px;
+	}
+	#status .led { margin-right: 6px; }
+	main {
+		display: grid;
+		grid-template-columns: 210px minmax(0, 1fr) 320px;
+		min-height: 0;
+	}
+	#nodes {
+		overflow-y: auto;
+		border-right: 1px solid var(--line);
+	}
+	#middle {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+	}
+	#command {
+		overflow-y: auto;
+		padding: 0 16px 16px;
+		border-left: 1px solid var(--line);
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+	}
+	thead th {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		padding: 8px 16px;
+		background: var(--bg);
+		box-shadow: inset 0 -1px var(--line);
+		color: var(--muted);
+		font-weight: 600;
+		text-align: left;
+	}
+	td {
+		padding: 3px 16px;
+		border-bottom: 1px solid var(--line);
+		vertical-align: baseline;
+	}
+	#nodes th, #nodes td {
+		padding: 8px 0 8px 12px;
+		vertical-align: middle;
+	}
+	#nodes tbody tr {
+		cursor: pointer;
+		user-select: none;
+	}
+	#nodes tbody tr:hover, #nodes tbody tr.selected { background: var(--stripe); }
+	#nodes tr.selected .nodename { font-weight: 600; }
+	#nodes .pick, #nodes .light { width: 1%; }
+	#nodes input {
+		display: block;
+		margin: 0;
+		accent-color: var(--accent);
+	}
+	#nodes .led { display: block; }
+	#nodes td.nodename { white-space: nowrap; }
+	#nodes .count {
+		padding-right: 12px;
+		text-align: right;
+	}
+	#nodes td.count {
+		color: var(--muted);
+		font: 13px var(--mono);
+	}
+	#tabs {
+		display: flex;
+		flex: none;
+		padding: 0 4px;
+		border-bottom: 1px solid var(--line);
+	}
+	#tabs button {
+		padding: 8px 12px 6px;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: none;
+		color: var(--muted);
+		font: inherit;
+		cursor: pointer;
+	}
+	#tabs button:hover { color: var(--fg); }
+	#tabs button[aria-selected="true"] {
+		border-bottom-color: var(--accent);
+		color: var(--fg);
+		font-weight: 600;
+	}
+	#devices {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-height: 0;
+	}
+	#find {
+		display: flex;
+		flex: none;
+		gap: 12px;
+		align-items: center;
+		padding: 10px 16px;
+	}
+	#find label {
+		display: flex;
+		gap: 6px;
+		align-items: center;
+		white-space: nowrap;
+	}
+	#find label input { margin: 0; accent-color: var(--accent); }
+	#count {
+		color: var(--muted);
+		font-size: 13px;
+		white-space: nowrap;
+	}
+	input[type="search"], input[type="text"], select {
+		width: 100%;
+		min-width: 0;
+		padding: 6px 10px;
+		border: 1px solid var(--line);
+		border-radius: 6px;
+		background: var(--bg);
+		color: var(--fg);
+		font: 13px var(--mono);
+	}
+	input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+	#search.invalid { border-color: var(--bad); }
+	#table {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+	}
+	#devices tbody tr:nth-child(even of :not([hidden])) { background: var(--stripe); }
+	td.type, td.value { font: 13px var(--mono); }
+	td.type {
+		width: 1%;
+		color: var(--muted);
+		white-space: nowrap;
+	}
+	td.name { word-break: break-all; }
+	td.name .node { color: var(--muted); }
+	td.value {
+		width: 30%;
+		font-variant-numeric: tabular-nums;
+		word-break: break-all;
+	}
+	#devices tr.element td.name { padding-left: 34px; }
+	.caret {
+		margin: 0 6px 0 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--muted);
+		font: inherit;
+		cursor: pointer;
+	}
+	tr.stale td { opacity: 0.45; }
+	#empty {
+		margin: 0;
+		padding: 16px;
+		color: var(--muted);
+	}
+	#console {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		padding: 8px 16px;
+		font: 12.5px/1.45 var(--mono);
+		white-space: pre-wrap;
+		word-break: break-all;
+	}
+	#console .time, #console .from {
+		margin-right: 1ch;
+		color: var(--muted);
+	}
+	h2 {
+		margin: 0;
+		padding: 8px 0;
+		color: var(--muted);
+		font-size: 14px;
+		font-weight: 600;
+	}
+	form {
+		display: grid;
+		gap: 12px;
+	}
+	label {
+		display: grid;
+		gap: 4px;
+		font-size: 13px;
+	}
+	#send {
+		padding: 8px;
+		border: 0;
+		border-radius: 6px;
+		background: var(--accent);
+		color: var(--accent-fg);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	#send:disabled {
+		background: var(--line);
+		color: var(--muted);
+		cursor: default;
+	}
+	#sent {
+		margin: 16px 0 0;
+		padding: 0;
+		font: 12px/1.45 var(--mono);
+		list-style: none;
+		word-break: break-word;
+	}
+	#sent li { padding: 6px 0; border-top: 1px solid var(--line); }
+	#sent .time { color: var(--muted); }
+	#sent .refused { color: var(--bad); }
+	/* A narrow screen takes the columns one under another. */
+	@media (max-width: 900px) {
+		body { display: block; height: auto; }
+		main { display: block; }
+		#nodes, #command { border: 0; border-bottom: 1px solid var(--line); }
+		#table, #console { max-height: 60vh; }
+		#devices table { table-layout: fixed; }
+		#devices th:first-child { width: 18%; }
+		#devices th:last-child { width: 30%; }
+		#devices th, #devices td { padding-right: 4px; }
+		td.type { white-space: normal; word-break: break-all; }
+	}
+</style>
+</head>
+<body>
+<header>
+	<h1>PRISM</h1>
+	<span id="status" role="status"><span class="led"></span><span id="status-text">connecting</span></span>
+</header>
+<main>
+	<aside id="nodes" aria-label="Nodes">
+		<table>
+			<thead>
+				<tr><th class="pick"><input id="all" type="checkbox" title="Select every node, or none" aria-label="Every node" checked></th><th class="light"></th><th>Node</th><th class="count">Devices</th></tr>
+			</thead>
+			<tbody></tbody>
+		</table>
+	</aside>
+	<section id="middle">
+		<div id="tabs" role="tablist">
+			<button id="tab-devices" type="button" role="tab" aria-controls="devices">Devices</button>
+			<button id="tab-console" type="button" role="tab" aria-controls="console">Console</button>
+		</div>
+		<div id="devices" role="tabpanel" aria-labelledby="tab-devices">
+			<div id="find">
+				<input id="search" type="search" placeholder="Regex over names, e.g. ^motor[12]\.fin" aria-label="Search devices" autocomplete="off" spellcheck="false">
+				<label title="Show every value as its bytes in the frame, little-endian"><input id="hex" type="checkbox">Hex</label>
+				<label title="Show the same bytes as text; one that is not a printable character is a dot"><input id="ascii" type="checkbox">ASCII</label>
+				<span id="count"></span>
+			</div>
+			<div id="table">
+				<table>
+					<thead>
+						<tr><th>Type</th><th>Name</th><th>Value</th></tr>
+					</thead>
+					<tbody></tbody>
+				</table>
+				<p id="empty"></p>
+			</div>
+		</div>
+		<div id="console" role="tabpanel" aria-labelledby="tab-console"></div>
+	</section>
+	<aside id="command" aria-labelledby="command-title">
+		<h2 id="command-title">Command</h2>
+		<form id="form" autocomplete="off">
+			<label>Node<select id="target"></select></label>
+			<label>Command<input id="name" type="text" list="names" placeholder="cmd.launch" spellcheck="false" required></label>
+			<datalist id="names"></datalist>
+			<label>Type<select id="type"></select></label>
+			<label id="flag-label">Value<select id="flag"><option>true</option><option>false</option></select></label>
+			<label id="value-label">Value<input id="value" type="text" spellcheck="false"></label>
+			<button id="send" type="submit">Send</button>
+		</form>
+		<ul id="sent" aria-live="polite"></ul>
+	</aside>
+</main>
+<script>
+	const at = id => document.getElementById(id);
+	const rows = new Map();
+	const nodes = new Map();
+	const body = document.querySelector("#devices tbody");
+	const nodeBody = document.querySelector("#nodes tbody");
+	const all = at("all");
+	const search = at("search");
+	const hex = at("hex");
+	const ascii = at("ascii");
+	const consoleLines = at("console");
+	const target = at("target");
+	const name = at("name");
+	const type = at("type");
+	const send = at("send");
+	const tabs = { devices: at("tab-devices"), console: at("tab-console") };
+	const panels = { devices: at("devices"), console: consoleLines };
+	const order = new Intl.Collator(undefined, { numeric: true }).compare;
+	const types = ["bool", "u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64", "f32", "f64"];
+	// A node not heard from for this long is red, and a device not heard for it is dim.
+	const quietAfter = 3000;
+	const mostLines = 2000;
+	const mostSent = 20;
+	const remembered = "prism.selected";
+	const rememberedTab = "prism.tab";
+	// The nodes selected, or null for every node, those not heard yet with them.
+	let selected = load();
+	// Each node's text since its last newline: a frame may end partway through a line.
+	const partial = new Map();
+	// The commands the target is known to take, each with its type.
+	let known = new Map();
+	let filter = null;
+	let tab = null;
+	// Whether the console keeps to its newest line, which it does until scrolled up from it.
+	let following = true;
+
+	// The selection is kept in the browser, so a reload keeps it.
+	function load() {
+		try {
+			const names = JSON.parse(localStorage.getItem(remembered));
+			return Array.isArray(names) ? new Set(names) : null;
+		} catch {
+			return null;
+		}
+	}
+
+	function keep(key, value) {
+		try {
+			localStorage.setItem(key, value);
+		} catch {
+		}
+	}
+
+	/*
+	 * Nodes.
+	 */
+
+	function picked(node) {
+		return selected === null || selected.has(node);
+	}
+
+	// The nodes the test holds for are the selected ones, and everything else follows.
+	function select(test) {
+		const names = [...nodes.keys()].filter(test);
+		selected = names.length === nodes.size ? null : new Set(names);
+		for (const [node, entry] of nodes) {
+			entry.box.checked = picked(node);
+			entry.tr.classList.toggle("selected", picked(node));
+		}
+		keep(remembered, JSON.stringify(selected && names));
+		for (const row of rows.values())
+			show(row);
+		for (const line of consoleLines.children)
+			line.hidden = !picked(line.dataset.node);
+		summary();
+		counts();
+		targets();
+		follow();
+	}
+
+	// The header's box: checked when every node is selected, partly when some are.
+	function summary() {
+		const on = [...nodes.keys()].filter(picked).length;
+		all.checked = nodes.size > 0 && on === nodes.size;
+		all.indeterminate = on > 0 && on < nodes.size;
+	}
+
+	function makeNode(node, commandable) {
+		const tr = document.createElement("tr");
+		const [pick, light, label, count] = [tr.insertCell(), tr.insertCell(), tr.insertCell(), tr.insertCell()];
+		pick.className = "pick";
+		light.className = "light";
+		label.className = "nodename";
+		count.className = "count";
+		const box = document.createElement("input");
+		box.type = "checkbox";
+		box.checked = picked(node);
+		box.setAttribute("aria-label", node);
+		pick.append(box);
+		const led = document.createElement("span");
+		led.className = "led";
+		led.setAttribute("role", "img");
+		light.append(led);
+		label.textContent = node;
+		count.textContent = "0";
+		tr.classList.toggle("selected", box.checked);
+		// The box adds the node to the selection or takes it out; the row selects it alone.
+		box.addEventListener("change", () => select(other => other === node ? box.checked : picked(other)));
+		tr.addEventListener("click", event => {
+			if (event.target !== box)
+				select(other => other === node);
+		});
+		return { tr, box, led, count, commandable, devices: 0, at: 0 };
+	}
+
+	// What went quiet: an update has only what was just heard, so this is what the last ones were without.
+	function quiet() {
+		const now = performance.now();
+		for (const entry of nodes.values()) {
+			const age = now - entry.at;
+			const on = age <= quietAfter;
+			entry.led.classList.toggle("on", on);
+			const heard = on ? "heard from" : `not heard from for ${Math.round(age / 1000)} s`;
+			entry.led.title = heard;
+			entry.led.setAttribute("aria-label", heard);
+		}
+		for (const row of rows.values())
+			row.tr.classList.toggle("stale", now - row.fresh > quietAfter);
+	}
+
+	/*
+	 * Devices.
+	 */
+
+	function matches(row) {
+		return filter === null || filter.test(row.key);
+	}
+
+	// Whether the search matches it or anything in it.
+	function reaches(row) {
+		return matches(row) || row.elements.some(reaches);
+	}
+
+	// A device shows when its node is selected and the search, if any, reaches it. An array's elements, or a struct's fields, show once it is opened, or when the search is for one of them and not for the whole.
+	function visible(row) {
+		if (row.whole === null)
+			return picked(row.node) && reaches(row);
+		return visible(row.whole) && (row.whole.open || (!matches(row.whole) && reaches(row)));
+	}
+
+	function show(row) {
+		row.tr.hidden = !visible(row);
+	}
+
+	// The value, its bytes in hex, or the same bytes as text, which wins when both boxes are checked. The zeros a text ends in are padding, and not shown.
+	function draw(row) {
+		let text = row.plain;
+		if (ascii.checked)
+			text = row.hex.replace(/(00)+$/, "").replace(/../g, byte => {
+				const code = parseInt(byte, 16);
+				return code >= 0x20 && code < 0x7f ? String.fromCharCode(code) : ".";
+			});
+		else if (hex.checked)
+			text = row.hex;
+		if (row.value.textContent !== text)
+			row.value.textContent = text;
+	}
+
+	function counts() {
+		let shown = 0;
+		let whole = 0;
+		for (const row of rows.values())
+			if (row.whole === null) {
+				whole++;
+				if (!row.tr.hidden)
+					shown++;
+			}
+		at("count").textContent = shown === whole ? `${whole} devices` : `${shown} of ${whole} devices`;
+		at("empty").hidden = shown > 0;
+		at("empty").textContent = rows.size === 0 ? "Waiting for telemetry." : "No device of the selected nodes matches.";
+	}
+
+	function compile() {
+		try {
+			filter = search.value === "" ? null : new RegExp(search.value, "i");
+		} catch {
+			search.classList.add("invalid");
+			return false;
+		}
+		search.classList.remove("invalid");
+		return true;
+	}
+
+	// The array or struct a device is an element or a field of, or null.
+	function wholeOf(node, device) {
+		const cut = device.lastIndexOf(device.endsWith("]") ? "[" : ".");
+		const whole = cut > 0 ? rows.get(`${node}.${device.slice(0, cut)}`) : undefined;
+		return whole?.composite ? whole : null;
+	}
+
+	function make(node, device, composite) {
+		const tr = document.createElement("tr");
+		const [type, name, value] = [tr.insertCell(), tr.insertCell(), tr.insertCell()];
+		type.className = "type";
+		name.className = "name";
+		value.className = "value";
+		const prefix = document.createElement("span");
+		prefix.className = "node";
+		prefix.textContent = `${node}.`;
+		const row = { key: `${node}.${device}`, node, device, composite, whole: wholeOf(node, device), elements: [], open: false, tr, type, value, plain: "", hex: "", fresh: 0 };
+		if (composite) {
+			const caret = document.createElement("button");
+			caret.type = "button";
+			caret.className = "caret";
+			caret.setAttribute("aria-label", `What ${device} holds`);
+			const turn = () => {
+				caret.textContent = row.open ? "▾" : "▸";
+				caret.setAttribute("aria-expanded", row.open);
+			};
+			caret.addEventListener("click", () => {
+				row.open = !row.open;
+				turn();
+				for (const other of rows.values())
+					if (other.whole !== null)
+						show(other);
+			});
+			turn();
+			name.append(caret);
+		}
+		if (row.whole !== null) {
+			row.whole.elements.push(row);
+			tr.className = "element";
+		}
+		name.append(prefix, device);
+		show(row);
+		return row;
+	}
+
+	/*
+	 * Console.
+	 */
+
+	function follow() {
+		if (tab === "console" && following)
+			consoleLines.scrollTop = consoleLines.scrollHeight;
+	}
+
+	function clock(seen) {
+		const time = new Date(seen);
+		const two = n => String(n).padStart(2, "0");
+		return `${two(time.getHours())}:${two(time.getMinutes())}:${two(time.getSeconds())}.${String(time.getMilliseconds()).padStart(3, "0")}`;
+	}
+
+	function span(style, text) {
+		const made = document.createElement("span");
+		made.className = style;
+		made.textContent = text;
+		return made;
+	}
+
+	// A node's console text, joined into whole lines; what follows its last newline waits for the next.
+	function print(node, text, seen) {
+		const lines = ((partial.get(node) ?? "") + text).split("\n");
+		partial.set(node, lines.pop());
+		for (const text of lines) {
+			const line = document.createElement("div");
+			line.dataset.node = node;
+			line.hidden = !picked(node);
+			line.append(span("time", clock(seen)), span("from", node), text.replace(/\r$/, ""));
+			consoleLines.append(line);
+		}
+		while (consoleLines.childElementCount > mostLines)
+			consoleLines.firstElementChild.remove();
+		follow();
+	}
+
+	/*
+	 * Commands.
+	 */
+
+	// The nodes a command may go to, the selected ones that take any. One alone is the target; of several the operator picks.
+	function targets() {
+		const names = [...nodes].filter(([node, entry]) => entry.commandable && picked(node)).map(([node]) => node).sort(order);
+		const was = target.value;
+		const none = names.length === 0 ? "select a node that takes commands" : "choose a node";
+		target.replaceChildren(...names.length === 1 ? [] : [new Option(none, "")], ...names.map(node => new Option(node)));
+		target.value = names.length === 1 ? names[0] : names.includes(was) ? was : "";
+		target.disabled = names.length === 0;
+		learn();
+	}
+
+	// What the target's telemetry says it takes: its own commands, both halves of each override it carries, and each alarm's inhibit and reset, which it does not carry. Any other is typed in whole, with its type.
+	function learn() {
+		known = new Map();
+		for (const row of rows.values()) {
+			if (row.node !== target.value)
+				continue;
+			if (/^cmd\.|_(override|operator)$/.test(row.device))
+				known.set(row.device, row.type.textContent);
+			const alarm = /^(alarm\..+)_alarmed$/.exec(row.device);
+			if (alarm)
+				known.set(`${alarm[1]}_inhibit`, "bool").set(`${alarm[1]}_reset`, "bool");
+		}
+		at("names").replaceChildren(...[...known.keys()].sort(order).map(name => new Option("", name)));
+		send.disabled = target.value === "";
+		fill();
+	}
+
+	// A command known brings its type along, an enum's being the u32 of its member; any other keeps the type picked by hand.
+	function fill() {
+		const told = known.get(name.value);
+		if (told !== undefined)
+			type.value = types.includes(told) ? told : "u32";
+		at("flag-label").hidden = type.value !== "bool";
+		at("value-label").hidden = type.value === "bool";
+		at("value").required = type.value !== "bool";
+	}
+
+	function report(text, refusal) {
+		const item = document.createElement("li");
+		item.append(span("time", `${clock(Date.now())} `), text);
+		if (refusal)
+			item.append(document.createElement("br"), span("refused", `not sent: ${refusal}`));
+		at("sent").prepend(item);
+		while (at("sent").childElementCount > mostSent)
+			at("sent").lastElementChild.remove();
+	}
+
+	async function command(event) {
+		event.preventDefault();
+		const asked = { Node: target.value, Command: name.value.trim(), Type: type.value, Value: type.value === "bool" ? at("flag").value : at("value").value.trim() };
+		const text = `${asked.Node} ${asked.Command} = ${asked.Value}`;
+		send.disabled = true;
+		try {
+			const answer = await fetch("/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked) });
+			report(text, answer.ok ? null : (await answer.text()).trim());
+		} catch {
+			report(text, "Prism did not answer");
+		}
+		send.disabled = target.value === "";
+	}
+
+	/*
+	 * Updates.
+	 */
+
+	function apply(update) {
+		const now = performance.now();
+		let added = false;
+		let addedNode = false;
+		const printed = [];
+		for (const node of update.Nodes) {
+			let entry = nodes.get(node.Name);
+			if (!entry) {
+				entry = makeNode(node.Name, node.Commandable);
+				nodes.set(node.Name, entry);
+				addedNode = true;
+			}
+			entry.at = now;
+			for (const chunk of node.Console)
+				printed.push({ node: node.Name, text: chunk.Text, seen: chunk.Seen, at: Date.parse(chunk.Seen) });
+			for (const device of node.Devices) {
+				const key = `${node.Name}.${device.Name}`;
+				let row = rows.get(key);
+				if (!row) {
+					row = make(node.Name, device.Name, device.Composite);
+					rows.set(key, row);
+					if (row.whole === null)
+						entry.count.textContent = ++entry.devices;
+					added = true;
+				}
+				if (row.type.textContent !== device.Type)
+					row.type.textContent = device.Type;
+				row.plain = device.Value;
+				row.hex = device.Hex;
+				draw(row);
+				row.fresh = now;
+			}
+		}
+		// The nodes' consoles in the order they arrived.
+		printed.sort((a, b) => a.at - b.at);
+		for (const chunk of printed)
+			print(chunk.node, chunk.text, chunk.seen);
+		if (addedNode) {
+			for (const node of [...nodes.keys()].sort(order))
+				nodeBody.appendChild(nodes.get(node).tr);
+			summary();
+		}
+		if (added) {
+			for (const key of [...rows.keys()].sort(order))
+				body.appendChild(rows.get(key).tr);
+			counts();
+		}
+		if (addedNode || added)
+			targets();
+		quiet();
+	}
+
+	function live(on) {
+		at("status-text").textContent = on ? "live" : "disconnected, retrying";
+		document.querySelector("#status .led").classList.toggle("on", on);
+	}
+
+	function connect() {
+		const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+		socket.onopen = () => {
+			live(true);
+			partial.clear();
+		};
+		socket.onmessage = event => apply(JSON.parse(event.data));
+		socket.onclose = () => {
+			live(false);
+			setTimeout(connect, 1000);
+		};
+	}
+
+	function open(name) {
+		tab = name;
+		for (const key of Object.keys(tabs)) {
+			tabs[key].setAttribute("aria-selected", key === name);
+			panels[key].hidden = key !== name;
+		}
+		keep(rememberedTab, name);
+		follow();
+	}
+
+	search.addEventListener("input", () => {
+		if (!compile())
+			return;
+		for (const row of rows.values())
+			show(row);
+		counts();
+	});
+	for (const box of [hex, ascii])
+		box.addEventListener("change", () => {
+			for (const row of rows.values())
+				draw(row);
+		});
+	all.addEventListener("change", () => {
+		const on = all.checked;
+		select(() => on);
+	});
+	consoleLines.addEventListener("scroll", () => {
+		if (tab === "console")
+			following = consoleLines.scrollTop + consoleLines.clientHeight >= consoleLines.scrollHeight - 4;
+	});
+	for (const key of Object.keys(tabs))
+		tabs[key].addEventListener("click", () => open(key));
+	target.addEventListener("change", learn);
+	name.addEventListener("input", fill);
+	type.addEventListener("change", fill);
+	at("form").addEventListener("submit", command);
+
+	type.replaceChildren(...types.map(type => new Option(type)));
+	let opened = null;
+	try {
+		opened = localStorage.getItem(rememberedTab);
+	} catch {
+	}
+	open(opened === "console" ? "console" : "devices");
+	counts();
+	targets();
+	setInterval(quiet, 500);
+	connect();
+</script>
+</body>
+</html>

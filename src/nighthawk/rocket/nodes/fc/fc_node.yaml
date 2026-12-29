@@ -1,0 +1,29 @@
+name: fc
+imports:
+  - fc_const
+cycle:
+  period: Period
+commands: fc_commands
+share_rx:
+  - { node: pyro1, share: pyro_to_fc }
+  - { node: motor1, share: motor_to_fc }
+  - { node: motor2, share: motor_to_fc }
+  - { node: fc_gnc1, share: fc_gnc_to_fc }
+dispatch:
+  - alarms: fc_alarms
+  - machine: flight
+  - block: Avionics
+    bind:
+      Chute: flight.chute
+  - block: Detect
+    bind:
+      Accel: imu.accel
+      Velocity: fc_gnc1.nav.velocity
+      Altitude: fc_gnc1.nav.altitude
+share_tx:
+  - { node: pyro1, share: fc_to_pyro }
+  - { node: motor1, share: fc_to_motor }
+  - { node: motor2, share: fc_to_motor }
+  - { node: fc_gnc1, share: fc_to_fc_gnc }
+telemetry:
+  - fc_telemetry

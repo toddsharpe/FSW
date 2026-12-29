@@ -1,0 +1,36 @@
+name: pad_telemetry
+imports:
+  - general_svc
+  - telemetry_const
+  - pad_node
+period: TelemetryPeriod
+service: general
+devices:
+  - { name: hold.current_state, type: pad.hold_state }
+  - { name: cycle.time, type: i64 }
+  - { name: cycle.time_ctrl, type: i64 }
+  - { name: cycle.time_operator, type: i64 }
+  - { name: cycle.skipped, type: u32 }
+  - { name: cycle.skipped_ctrl, type: u32 }
+  - { name: cycle.skipped_operator, type: u32 }
+  - { name: cycle.latency, type: i64 }
+  - { name: cycle.latency_ctrl, type: i64 }
+  - { name: cycle.latency_operator, type: i64 }
+  - { name: commands.rx_valid, type: u32 }
+  - { name: commands.rx_invalid, type: u32 }
+  - { name: commands.rx_rejected, type: u32 }
+  - { name: board.uid, type: "u8[12]" }
+  - { name: cycle.time_override, type: bool }
+  - { name: cycle.skipped_override, type: bool }
+  - { name: cycle.latency_override, type: bool }
+  - { name: cmd.release, type: bool }
+  - { name: hold.release, type: bool }
+  - { name: hold.release_ctrl, type: bool }
+  - { name: hold.release_operator, type: bool }
+  - { name: hold.release_override, type: bool }
+  - { name: clamps.closed, type: bool }
+  - { name: clamps.closed_ctrl, type: bool }
+  - { name: clamps.closed_operator, type: bool }
+  - { name: clamps.closed_override, type: bool }
+  - { name: alarm.late_cycle, type: bool }
+  - { name: alarm.late_cycle_alarmed, type: bool }

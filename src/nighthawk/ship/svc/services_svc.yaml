@@ -1,0 +1,2 @@
+services:
+  - { name: cmd_pad, address: 239.255.60.7, port: 47607 }

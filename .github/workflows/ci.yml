@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # The SDK for net11.0, which every ground project and Synth target.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.101
+
+      # ctrlgen, which generates the vehicles' code, and the runtime's headers, from Control's release.
+      - name: Control
+        run: ./bootstrap.sh
+
+      # Every ground project: Common, Prism and CmdCli.
+      - name: Ground software
+        run: dotnet build gsw/gsw.slnx -c Release --nologo
+
+      # The compiler the board's programs are built with, and its C and C++ libraries.
+      - name: ARM toolchain
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+
+      # Every vehicle, on Linux, on simulated boards and on the board, and the images the board's drivers are tested by.
+      - name: Vehicles
+        run: |
+          ./build.sh
+          make -C src/platform/stm32h7 tests -j"$(nproc)"
+
+      # Synth's processor against QEMU's, then the drivers and the board's programs on it.
+      - name: Synth
+        run: dotnet test tools/tools.slnx -c Release --nologo

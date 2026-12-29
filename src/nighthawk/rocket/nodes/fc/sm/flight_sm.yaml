@@ -1,0 +1,102 @@
+name: flight
+trace: true
+imports:
+  - fc_gnc_node
+  - motor_node
+  - pyro_node
+inputs:
+  - { name: cmd.launch, type: bool }
+  - { name: alarm.pyro_link, type: bool }
+  - { name: alarm.gnc_link, type: bool }
+  - { name: alarm.motor1_link, type: bool }
+  - { name: alarm.motor2_link, type: bool }
+  - { name: fc_gnc1.gnc.current_state, type: fc_gnc.gnc_state }
+  - { name: motor1.drive.current_state, type: motor.drive_state }
+  - { name: motor2.drive.current_state, type: motor.drive_state }
+  - { name: pyro1.seq.current_state, type: pyro.seq_state }
+  - { name: detect.liftoff, type: bool }
+  - { name: detect.burnout, type: bool }
+  - { name: detect.apogee, type: bool }
+  - { name: detect.landed, type: bool }
+outputs:
+  - { name: arm, type: bool }
+  - { name: fire, type: bool }
+  - { name: test, type: bool }
+  - { name: control, type: bool }
+  - { name: chute, type: bool }
+triggers:
+  - name: scrub
+    command: ABORT
+    when_all:
+      - cmd.launch == false
+  - name: fault
+    command: ABORT
+    when_1:
+      - alarm.pyro_link == true
+      - alarm.gnc_link == true
+      - alarm.motor1_link == true
+      - alarm.motor2_link == true
+      - fc_gnc1.gnc.current_state == FAULT
+      - motor1.drive.current_state == FAULT
+      - motor2.drive.current_state == FAULT
+  - name: launch
+    command: LAUNCH
+    when_all:
+      - cmd.launch == true
+  - name: go
+    command: GO
+    when_all:
+      - pyro1.seq.current_state == ARMED
+      - fc_gnc1.gnc.current_state == READY
+      - motor1.drive.current_state == READY
+      - motor2.drive.current_state == READY
+  - name: liftoff
+    command: LIFTOFF
+    when_all:
+      - detect.liftoff == true
+  - name: burnout
+    command: BURNOUT
+    when_all:
+      - detect.burnout == true
+  - name: apogee
+    command: APOGEE
+    when_all:
+      - detect.apogee == true
+  - name: landed
+    command: LANDED
+    when_all:
+      - detect.landed == true
+  - name: reset
+    command: RESET
+    when_all:
+      - cmd.launch == false
+states:
+  - name: IDLE
+    transitions: { LAUNCH: CHECKS }
+    sequence:
+      - { time: 0, set: { arm: false, fire: false, test: false, control: false, chute: false } }
+  - name: CHECKS
+    transitions: { ABORT: ABORT, GO: IGNITION, TIMEOUT: ABORT }
+    sequence:
+      - { time: 0, set: { arm: true, test: true } }
+      - { time: 5_000_000_000, timeout: TIMEOUT }
+  - name: IGNITION
+    transitions: { LIFTOFF: BOOST, NOLIGHT: ABORT }
+    sequence:
+      - { time: 0, set: { test: false, fire: true, control: true } }
+      - { time: 2_000_000_000, timeout: NOLIGHT }
+  - name: BOOST
+    transitions: { BURNOUT: COAST }
+    sequence:
+      - { time: 0, set: { arm: false, fire: false } }
+  - name: COAST
+    transitions: { APOGEE: DESCENT }
+  - name: DESCENT
+    transitions: { LANDED: LANDED }
+    sequence:
+      - { time: 0, set: { control: false, chute: true } }
+  - name: LANDED
+  - name: ABORT
+    transitions: { RESET: IDLE }
+    sequence:
+      - { time: 0, set: { arm: false, fire: false, test: false, control: false } }

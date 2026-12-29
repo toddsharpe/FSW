@@ -1,0 +1,4 @@
+vehicle: ship
+nodes:
+  - node: pad
+    name: pad1
