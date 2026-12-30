@@ -76,75 +76,101 @@ A task takes no commands, so its fields get no overrides.
 
 ## Implementation
 
-The pad takes one command of its own, which starts the countdown:
+The pad takes one command of its own, which releases its clamps:
 
 ```yaml
-# src_falcon/nodes/pad/commands/pad_commands.yaml
+# src/nighthawk/ship/nodes/pad/commands/pad_commands.yaml
 name: pad_commands
 imports:
   - services_svc
 service: cmd_pad
 commands:
-  - { name: cmd.start, type: bool }
+  - { name: cmd.release, type: bool }
 ```
 
 ```yaml
-# src_falcon/nodes/pad/pad_node.yaml
+# src/nighthawk/ship/nodes/pad/pad_node.yaml
 commands: pad_commands
 ```
 
-Every node's commands are taken by one block of the runtime, `Control::Commands` in `ctrl_rt/Commanding.h`. What the generator writes for a node is the table that block reads: one entry for each command, its own and each override's, giving the command's hash and the field it sets. The table is one of the node's views, a constant like the rest of them:
+The generator writes a commands block for each physical node, a header in the node's own folder. Every command the node takes is an output of that block: the set's own, each override's two halves, and each alarm's inhibit and reset. Each is a reference to its field, with the field's type:
 
 ```cpp
-// build/gen/falcon/pad1/pad1.cpp
-.Commands_table
+// build/gen/nighthawk/ship/pad1/pad_commands.h
+struct Outputs
 {
-	{ 0x18d423171cfad3adu, state.cmd.start },
-	{ 0x70257644b49e36bdu, state.cycle.time_override },
-	{ 0x966d9c33c4edc436u, state.cycle.time_operator },
+	struct alarm_t
+	{
+		int64_t& late_cycle_1_value2_operator;
+		bool& late_cycle_1_value2_override;
+		bool& late_cycle_inhibit;
+		bool& late_cycle_reset;
+	} alarm;
 	// ...
-},
-.Commands_in{},
-.Commands_out{ views.Commands_table, state.commands.rx_valid, state.commands.rx_invalid, state.commands.rx_rejected },
+	struct cmd_t
+	{
+		bool& release;
+	} cmd;
+	// ...
+	struct hold_t
+	{
+		bool& release_operator;
+		bool& release_override;
+	} hold;
+	uint16_t& node_id;
+	uint32_t& rx_invalid;
+	uint32_t& rx_rejected;
+	uint32_t& rx_valid;
+};
 ```
 
-An entry takes its type from the field it names, so a table cannot give a field the wrong one. An entry for an enum also counts the enum's members:
+One `switch` on the frame's hash finds the command, with a `case` for each. `Hash` holds each command's hash under its name:
 
 ```cpp
-// build/gen/falcon/s1_fc/s1_fc.cpp
-{ 0xdd4d86957235f94cu, state.engine.mode_operator, 12u },
-```
-
-The node runs the block with its own id, its commands service and the frames a cycle may take, one for each command on the service:
-
-```cpp
-::Control::Commands::Run<::Control::Commands::Params{ ::falcon::pad1::NODE_ID, ::falcon::Service::cmd_pad, 19 }>(views.Commands_in, views.Commands_out);
-```
-
-The block finds a frame's hash in the table and stores the value as the entry's type:
-
-```cpp
-// ctrl_rt/Commanding.h
-template <Params param>
-static void Run(const Inputs&, const Outputs& out)
+inline bool Take(const Control::command_frame_t& command, const Outputs& out)
 {
-	alignas(command_frame_t) uint8_t frame[MAX_FRAME];
+	switch (command.hash)
+	{
+		case Hash::cmd::release:
+			return Control::TakeCommand(command, out.cmd.release);
+		case Hash::alarm::late_cycle_inhibit:
+			return Control::TakeCommand(command, out.alarm.late_cycle_inhibit);
+		// ...
+		case Hash::hold::release_override:
+			return Control::TakeCommand(command, out.hold.release_override);
+		case Hash::hold::release_operator:
+			return Control::TakeCommand(command, out.hold.release_operator);
+		// ...
+		default:
+			return false;
+	}
+}
+```
+
+`TakeCommand`, in `ctrl_rt/Commanding.h`, sets the field when the frame's type code is the field's. A float that is NaN or infinite is refused. For an enum the `case` also gives the end of its members, so an ordinal past them is refused.
+
+The block's `Run` reads the frames and counts them:
+
+```cpp
+template <Params param>
+inline void Run(const Inputs&, const Outputs& out)
+{
 	for (size_t i = 0; i < param.Frames; i++)
 	{
-		const size_t length = udp<param>.Read(frame, sizeof(frame));
-		if (length == 0)
+		Control::command_frame_t command;
+		const Control::command_read_e read = Control::ReadCommand(udp<param>, command);
+		if (read == Control::command_read_e::None)
 			break;
-		if (!IsCommand(frame, length))
+		if (read == Control::command_read_e::Rejected)
 		{
 			out.rx_rejected++;
 			continue;
 		}
 
-		const command_frame_t& command = *reinterpret_cast<const command_frame_t*>(frame);
-		if (command.node != param.Node)
+		if (command.node != out.node_id)
 			continue;
 
-		if (Take(command, out.Table))
+		if (Take(command, out))
 			out.rx_valid++;
 		else
 			out.rx_invalid++;
@@ -152,39 +178,48 @@ static void Run(const Inputs&, const Outputs& out)
 }
 ```
 
-A command set renders alone as one header, its block whole, as `ctrlgen` prints when given the file.
-
-An engine's machine declares the output `valve`. In the engine node's state it is four fields:
+Its `Init` asks the platform for the node's id and opens the socket. The node gives it one param, the frames a cycle may take, one for each command on the service:
 
 ```cpp
-struct engine_t
-{
-	// ...
-	bool valve_ctrl;
-	bool valve_override;
-	bool valve_operator;
-	bool valve;
-	// ...
-} engine;
+// build/gen/nighthawk/ship/pad1/pad1.cpp
+pad_commands::Run<pad_commands::Params{ 17 }>(views.Commands_in, views.Commands_out);
 ```
 
-The node wires the machine to `valve_ctrl` and a `Mux` to all four, and runs the `Mux` right after the machine:
+A field whose commands would have the name of one of the block's own outputs, `node_id`, `rx_valid`, `rx_invalid` or `rx_rejected`, fails the build.
+
+A command set renders alone as one header, its block whole, as `ctrlgen` prints when given the file. Alone it has only the set's own commands, since the others come from the node.
+
+The pad's machine declares the output `release`. In the node's state it is four fields:
 
 ```cpp
-// build/gen/falcon/m1/m1.cpp
-.engine_out{ state.engine.current_state, /* ... */ state.engine.ready_ctrl, state.engine.valve_ctrl, state.engine.igniter_ctrl },
-.engine_valve_mux_in{ state.engine.valve_ctrl, state.engine.valve_operator, state.engine.valve_override },
-.engine_valve_mux_out{ state.engine.valve },
+struct hold_t
+{
+	// ...
+	bool release;
+	bool release_ctrl;
+	bool release_operator;
+	bool release_override;
+	// ...
+} hold;
+```
 
-::falcon::m1::engine::Run(views.engine_in, views.engine_out);
-// ...
-::falcon::Block::Mux<bool>::Run(views.engine_valve_mux_in, views.engine_valve_mux_out);
+The node wires the machine to `release_ctrl` and a `Mux` to all four, and runs the `Mux` right after the machine:
+
+```cpp
+// build/gen/nighthawk/ship/pad1/pad1.cpp
+.hold_out{ state.hold.current_state, /* ... */ state.hold.release_ctrl, state.hold.state_entry_time },
+.hold_release_mux_in{ state.hold.release_override, state.hold.release_ctrl, state.hold.release_operator },
+.hold_release_mux_out{ state.hold.release },
+
+hold::Run(views.hold_in, views.hold_out);
+Mux::Run<bool>(views.hold_release_mux_in, views.hold_release_mux_out);
+Clamps::Run(views.Clamps_in, views.Clamps_out);
 ```
 
 The `Mux` block itself:
 
 ```yaml
-# src_falcon/blocks/Mux_block.yaml
+# src/nighthawk/blocks/Mux_block.yaml
 name: Mux
 types:
   - T
@@ -197,9 +232,9 @@ outputs:
 ```
 
 ```cpp
-// src_falcon/blocks/Mux.cpp
+// src/nighthawk/blocks/Mux.cpp
 template <typename T>
-void falcon::Block::Mux<T>::Run(const Inputs& in, const Outputs& out)
+void nighthawk::Mux::Run(const Inputs<T>& in, const Outputs<T>& out)
 {
 	out.Value = in.Select ? in.Value2 : in.Value1;
 }
@@ -209,30 +244,30 @@ A sender packs a command from the hash of its name and a value of its type:
 
 ```cpp
 Control::command_frame_t command;
-Control::PackCommand(command, falcon::pad1::NODE_ID, 0x18d423171cfad3adu, true, now);
+Control::PackCommand(command, node, nighthawk::pad1::pad_commands::Hash::cmd::release, true, now);
 udp.Write(reinterpret_cast<const uint8_t*>(&command), sizeof(command));
 ```
 
 The generator lists each node's commands beside its code, in `node_commands.txt`: the commands service with its address, then each command with its type, and an enum's members after it:
 
 ```
-// build/gen/falcon/pad1/node_commands.txt
-cmd_pad 239.255.49.1:27401
-cmd.start                    bool
-cycle.time_override           bool
-cycle.time_operator           i64
+// build/gen/nighthawk/ship/pad1/node_commands.txt
+cmd_pad 239.255.60.7:47607
+cmd.release                         bool
+alarm.late_cycle_inhibit            bool
+alarm.late_cycle_reset              bool
 ```
 
 `tools/command.py` sends the same frame from a shell. It reads the service and each command's type from that listing and the node's id from `node_ids.txt` beside the nodes' folders, and checks every command of a call before it sends the first, so a call with a mistake in it sends nothing:
 
 ```
-$ python3 tools/command.py -n falcon pad1 cmd.start=true
-pad1: cmd.start = True (bool) -> 239.255.49.1:27401
-$ python3 tools/command.py -n falcon m5 cmd.run_operator=false cmd.run_override=true
-m5: cmd.run_operator = False (bool) -> 239.255.49.4:27404
-m5: cmd.run_override = True (bool) -> 239.255.49.4:27404
+$ python3 tools/command.py pad1 cmd.release=true
+pad1: cmd.release = True (bool) -> 239.255.60.7:47607
+$ python3 tools/command.py pad1 hold.release_operator=false hold.release_override=true
+pad1: hold.release_operator = False (bool) -> 239.255.60.7:47607
+pad1: hold.release_override = True (bool) -> 239.255.60.7:47607
 ```
 
-The second line shuts engine 5 down whatever the flight computer asks of it. In a test flight, overriding stage 2's flight termination system's `nav.rate` to 60 raised its `tumbling` alarm and destroyed the stage.
+The second call keeps the clamps closed whatever the machine asks for.
 
 Prism's page sends them too, from its Command column: a node, a command, its type and its value. It reads no listing. It suggests what the node's telemetry names, `cmd.` fields, each override's two halves, and the inhibit and reset of each alarm, and any other command is typed in with its type. Where each node takes its commands is in `gsw/Common/Services.cs`, a copy of the model's services, to be changed with them. The page has no login, so whoever can open it can send commands. No node answers a command: its `commands.rx_valid` counts those it took, and `commands.rx_invalid` those it did not.

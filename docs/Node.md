@@ -88,52 +88,39 @@ The rocket in `src/nighthawk/rocket` has none: its guidance is a node of its own
 
 ## Implementation
 
-A Merlin engine controller's node file:
+The pyro board's node file:
 
 ```yaml
-# src_falcon/nodes/merlin/merlin_node.yaml
-name: merlin
+# src/nighthawk/rocket/nodes/pyro/pyro_node.yaml
+name: pyro
 imports:
-  - falcon_const
+  - pyro_const
 cycle:
-  period: 10_000_000
-commands: merlin_commands
+  period: Period
+commands: pyro_commands
 share_rx:
-  - { node: s1_fc, share: boost_to_merlin }
+  - { node: fc1, share: fc_to_pyro }
+  - { node: pyro_co1, share: pyro_co_to_pyro }
 dispatch:
-  - machine: engine
-  - block: EngineRead
-  - block: Pick
-    name: RunCommand
-    types:
-      T: bool
+  - block: BoardIdentity
+  - alarms: pyro_alarms
+  - machine: seq
+  - block: Igniter
     bind:
-      In: s1_fc.flight.engines.outer
-      Out: cmd.run
-  - block: Above
-    name: Lit
-    bind:
-      Threshold: LitPressure
-      Value: chamber.pressure
-      Result: chamber.lit
-  - block: EngineWrite
-    bind:
-      Valve: engine.valve
-      Igniter: engine.igniter
-      Throttle: s1_fc.s1_gnc.guide.throttle
-      Gimbal: s1_fc.s1_gnc.ctrl.gimbal
+      Arm: pyro_co1.interlock.arm
+      Fire: seq.fire
 share_tx:
-  - { node: s1_fc, share: merlin_to_boost }
+  - { node: pyro_co1, share: pyro_to_pyro_co }
+  - { node: fc1, share: pyro_to_fc }
 telemetry:
-  - merlin_telemetry
+  - pyro_telemetry
 ```
 
-The node it generates for the centre engine, `build/gen/falcon/m1/m1.h`. Dotted field names become nested structs:
+The node it generates for `pyro1`, `build/gen/nighthawk/rocket/pyro1/pyro1.h`. Dotted field names become nested structs:
 
 ```cpp
-namespace falcon::m1
+namespace nighthawk::pyro1
 {
-	inline constexpr const char* NAME = "m1";
 	inline constexpr Control::nano_t PERIOD = 10000000;
 
 	struct State
@@ -141,32 +128,37 @@ namespace falcon::m1
 		// ...
 		struct cycle_t
 		{
+			// ...
 			int64_t time;
 			// ...
 		} cycle;
 		// ...
-		struct engine_t
-		{
-			::falcon::merlin::engine_state current_state;
-			// ...
-		} engine;
-		struct chamber_t
+		struct seq_t
 		{
 			// ...
-			float pressure;
+			seq_state_t current_state;
+			bool fire;
+			bool fire_ctrl;
 			// ...
-		} chamber;
-		// ...
+		} seq;
+		struct supply_t
+		{
+			float voltage;
+			float voltage_ctrl;
+			// ...
+		} supply;
 	};
 
 	struct Views
 	{
-		::falcon::Block::Cycle::Inputs Cycle_in;
-		::falcon::Block::Cycle::Outputs Cycle_out;
+		Cycle::Inputs Cycle_in;
+		Cycle::Outputs Cycle_out;
 		// ...
-		::Control::command_t Commands_table[24];
-		::Control::Commands::Inputs Commands_in;
-		::Control::Commands::Outputs Commands_out;
+		pyro_commands::Inputs Commands_in;
+		pyro_commands::Outputs Commands_out;
+		// ...
+		Igniter::Inputs Igniter_in;
+		Igniter::Outputs Igniter_out;
 		// ...
 	};
 
@@ -183,55 +175,52 @@ namespace falcon::m1
 }
 ```
 
-The state and the views are defined in `m1.cpp`. Each line of the views is one block's binds; `RunCommand` reads the field the manifest gave `m1`:
+The state and the views are defined in `pyro1.cpp`. Each line of the views is one block's binds; `Igniter_in` reads the two fields the node file binds to `Arm` and `Fire`:
 
 ```cpp
-constinit falcon::m1::State falcon::m1::Node::state{};
+constinit State Node::state{};
 
-constinit const falcon::m1::Views falcon::m1::Node::views =
+constinit const Views Node::views =
 {
 	// ...
-	.engine_in{ state.cycle.time, { state.cmd.run }, { state.chamber.lit } },
-	.RunCommand_in{ state.s1_fc.flight.engines.center },
-	.Lit_in{ state.chamber.pressure },
-	.EngineWrite_in{ state.engine.valve, state.engine.igniter, state.s1_fc.s1_gnc.guide.throttle, state.s1_fc.s1_gnc.ctrl.gimbal },
+	.Igniter_in{ state.pyro_co1.interlock.arm, state.seq.fire },
+	.Igniter_out{ { state.igniter.continuity_ctrl, state.igniter.fired_ctrl }, { state.supply.voltage_ctrl } },
 	// ...
 };
 ```
 
-`Init` and `Dispatch` follow the cycle's order. A `Mux` call follows each block whose outputs an operator may override, described in [Commanding](Commanding.md); all but two are left out here:
+`Init` and `Dispatch` follow the cycle's order. A `Mux` call follows each block whose outputs an operator may override, described in [Commanding](Commanding.md); most are left out here:
 
 ```cpp
-bool falcon::m1::Node::Init()
+bool Node::Init()
 {
-	RET_IF_NOT((::falcon::Block::Cycle::Init<::falcon::Block::Cycle::Params{ false, 10000000LL }>(views.Cycle_in, views.Cycle_out)), false);
+	RET_IF_NOT((Cycle::Init<Cycle::Params{ 10000000LL, false }>(views.Cycle_in, views.Cycle_out)), false);
 	// ...
-	RET_IF_NOT((::Control::Commands::Init<::Control::Commands::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out)), false);
+	RET_IF_NOT((pyro_commands::Init<pyro_commands::Params{ 34 }>(views.Commands_in, views.Commands_out)), false);
 	// ...
 	return true;
 }
 
-void falcon::m1::Node::Dispatch()
+void Node::Dispatch()
 {
-	::falcon::Block::Cycle::Run<::falcon::Block::Cycle::Params{ false, 10000000LL }>(views.Cycle_in, views.Cycle_out);
+	Cycle::Run<Cycle::Params{ 10000000LL, false }>(views.Cycle_in, views.Cycle_out);
 	// ...
-	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out);
-	::falcon::Share::boost_to_merlin::Rx::Run<::falcon::Share::boost_to_merlin::Rx::Params{ static_cast<Control::node_id_t>(::falcon::node_id::s1_fc), ::falcon::Service::s1_fc_to_m1 }>(views.Rx_s1_fc_boost_to_merlin_in, views.Rx_s1_fc_boost_to_merlin_out);
-	::falcon::m1::engine::Run(views.engine_in, views.engine_out);
+	pyro_commands::Run<pyro_commands::Params{ 34 }>(views.Commands_in, views.Commands_out);
+	fc_to_pyro::Rx::Run<fc_to_pyro::Rx::Params{ fc1_to_pyro1 }>(views.Rx_fc1_fc_to_pyro_in, views.Rx_fc1_fc_to_pyro_out);
 	// ...
-	::falcon::Block::EngineRead::Run(views.EngineRead_in, views.EngineRead_out);
+	BoardIdentity::Run(views.BoardIdentity_in, views.BoardIdentity_out);
+	pyro_alarms::Run(views.pyro_alarms_in, views.pyro_alarms_out);
 	// ...
-	::falcon::Block::Pick<bool>::Run(views.RunCommand_in, views.RunCommand_out);
-	::falcon::Block::Mux<bool>::Run(views.cmd_run_mux_in, views.cmd_run_mux_out);
-	::falcon::Block::Above::Run<::falcon::Block::Above::Params{ 10.0f }>(views.Lit_in, views.Lit_out);
-	::falcon::Block::Mux<bool>::Run(views.chamber_lit_mux_in, views.chamber_lit_mux_out);
+	seq::Run(views.seq_in, views.seq_out);
+	Mux::Run<bool>(views.seq_arm_mux_in, views.seq_arm_mux_out);
+	Mux::Run<bool>(views.seq_fire_mux_in, views.seq_fire_mux_out);
+	Igniter::Run(views.Igniter_in, views.Igniter_out);
 	// ...
-	::falcon::Block::EngineWrite::Run(views.EngineWrite_in, views.EngineWrite_out);
-	::falcon::Share::merlin_to_boost::Tx::Run<::falcon::Share::merlin_to_boost::Tx::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::m1_to_s1_fc }>(views.Tx_s1_fc_merlin_to_boost_in, views.Tx_s1_fc_merlin_to_boost_out);
-	::falcon::merlin::Telemetry::merlin_telemetry::Run<::falcon::merlin::Telemetry::merlin_telemetry::Params{ ::falcon::m1::NODE_ID }>(views.Tx_merlin_telemetry_in, views.Tx_merlin_telemetry_out);
+	pyro_to_fc::Tx::Run<pyro_to_fc::Tx::Params{ pyro1_to_fc1 }>(views.Tx_fc1_pyro_to_fc_in, views.Tx_fc1_pyro_to_fc_out);
+	pyro_telemetry::Tx::Run(views.Tx_pyro_telemetry_in, views.Tx_pyro_telemetry_out);
 }
 ```
 
-A share, a telemetry and an alarms file are not generated for each node. Each file renders once, to a header every node that runs it includes, which holds the frame and names the runtime's block for it, and the node's code gives the block what only a node knows: its own id to what it sends, and to a share the sender's id and the service. See [Share](Share.md) and [Telemetry](Telemetry.md). An alarms file renders once the same way, its limits in it, see [Alarms](Alarms.md). The commands block is not generated at all: it is the runtime's, and the node gives it its id, its commands service and a table of the fields a command may set. See [Commanding](Commanding.md).
+A share, a telemetry and an alarms file are not generated for each node. Each file renders once, to a header every node that runs it includes, which holds the frame and names the runtime's block for it, and the node's code gives the block what only a node knows: its own id to what it sends, and to a share the sender's id and the service. See [Share](Share.md) and [Telemetry](Telemetry.md). An alarms file renders once the same way, its limits in it, see [Alarms](Alarms.md). The commands block is generated for each physical node, in the node's own folder, `pyro1/pyro_commands.h`, with an output for every command that node takes. See [Commanding](Commanding.md).
 
-The generator also writes what the node is made of, beside its code: `build/gen/falcon/m1/node_graph.dot`, its blocks joined by the fields one writes and another reads, `node_state.txt`, every field with its type, `node_blocks.txt`, each block's inputs, state and outputs, and `node_commands.txt`, each command it takes with its type.
+The generator also writes what the node is made of, beside its code: `build/gen/nighthawk/rocket/pyro1/node_graph.dot`, its blocks joined by the fields one writes and another reads, `node_state.txt`, every field with its type, `node_blocks.txt`, each block's inputs, state and outputs, and `node_commands.txt`, each command it takes with its type.

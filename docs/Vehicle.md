@@ -43,24 +43,24 @@ A block's hand-written code sits beside its definition, and a build compiles, of
 
 ### Schemas
 
-Control's [tools/schemas](https://github.com/toddsharpe/Control/tree/v1.5.3/tools/schemas) holds a JSON Schema for each kind of file, named for the kind as the file is: `telem.schema.json` is for `<name>_telem.yaml`. An editor that takes schemas for YAML flags a key the kind does not take, and says what each key means, as the file is written. VS Code's YAML extension takes them from the workspace's settings:
+Control's [tools/schemas](https://github.com/toddsharpe/Control/tree/v1.5.4/tools/schemas) holds a JSON Schema for each kind of file, named for the kind as the file is: `telem.schema.json` is for `<name>_telem.yaml`. An editor that takes schemas for YAML flags a key the kind does not take, and says what each key means, as the file is written. VS Code's YAML extension takes them from the workspace's settings:
 
 ```json
 "yaml.schemas": {
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/manifest.schema.json": "**/*_manifest.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/node.schema.json": "**/*_node.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/task.schema.json": "**/*_task.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/block.schema.json": "**/*_block.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/sm.schema.json": "**/*_sm.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/telem.schema.json": "**/*_telem.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/share.schema.json": "**/*_share.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/devices.schema.json": "**/*_devices.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/commands.schema.json": "**/*_commands.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/alarms.schema.json": "**/*_alarms.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/svc.schema.json": "**/*_svc.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/const.schema.json": "**/*_const.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/type.schema.json": "**/*_type.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/enum.schema.json": "**/*_enum.yaml"
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.4/tools/schemas/manifest.schema.json": "**/*_manifest.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.4/tools/schemas/node.schema.json": "**/*_node.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.4/tools/schemas/task.schema.json": "**/*_task.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.4/tools/schemas/block.schema.json": "**/*_block.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.4/tools/schemas/sm.schema.json": "**/*_sm.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.4/tools/schemas/telem.schema.json": "**/*_telem.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.4/tools/schemas/share.schema.json": "**/*_share.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.4/tools/schemas/devices.schema.json": "**/*_devices.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.4/tools/schemas/commands.schema.json": "**/*_commands.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.4/tools/schemas/alarms.schema.json": "**/*_alarms.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.4/tools/schemas/svc.schema.json": "**/*_svc.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.4/tools/schemas/const.schema.json": "**/*_const.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.4/tools/schemas/type.schema.json": "**/*_type.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.4/tools/schemas/enum.schema.json": "**/*_enum.yaml"
 }
 ```
 
@@ -72,7 +72,7 @@ A node file describes a kind of node. The manifest lists each physical node of t
 
 A frame carries its sender's id, not its name. The ids are the `node_id` enum, `src/nighthawk/imports/node_id_enum.yaml`, which every manifest reaches without importing it, so no two nodes of the company's vehicles have one id on the network they share: a node's id is the place of its name among the members, the first being 0. Every name the manifest lists must be a member, and the enum may declare nodes the manifest does not list, as the other vehicle's. Prism is one too, `prism1`, and the ground keeps its own copy of the enum, `gsw/Common/NodeIds.cs`, to be changed with it, which names the nodes Prism shows and gives Prism's own telemetry its id. `relay1` is a ground app that is gone, and holds its place so that no other node's id moves. A task's frames carry its node's id.
 
-Each physical node gets code of its own for its state, its dispatch and its machines, so `m1` and `m2` each get theirs. Its commands are a table in that code, which one block of the runtime reads. A share, a telemetry or an alarms file is generated once, from its file, and each node that runs it gives it what is its own: its id. An `overrides:` entry changes what one physical node binds to a block's ports and params; here the centre engine and the two beside it each take a different run command, and stage 2's flight termination system a different altitude. A `share_rx:`, `dispatch:`, `share_tx:` or `telemetry:` key adds entries that are one physical node's own, written as in a node file, each run after its node's entries of the same key.
+Each physical node gets code of its own for its state, its dispatch, its machines and its commands, so `m1` and `m2` each get theirs. A share, a telemetry or an alarms file is generated once, from its file, and each node that runs it gives it what is its own: its id. An `overrides:` entry changes what one physical node binds to a block's ports and params; here the centre engine and the two beside it each take a different run command, and stage 2's flight termination system a different altitude. A `share_rx:`, `dispatch:`, `share_tx:` or `telemetry:` key adds entries that are one physical node's own, written as in a node file, each run after its node's entries of the same key.
 
 ### Services
 
