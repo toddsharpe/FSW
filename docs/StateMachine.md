@@ -238,7 +238,7 @@ devices:
   - { name: flight.enabled.ascent, type: bool }
 ```
 
-A phase that names a hand-written block of the same node gates it: the node's dispatch runs that block only while its flag is true. The model ctrlgen's tests generate, Control's [tools/ctrlgen.tests/target/model](https://github.com/toddsharpe/Control/tree/v1.5.2/tools/ctrlgen.tests/target/model), does this; generated with `-n demo`, its `fc1` runs `BurnoutDetect` only while boosting:
+A phase that names a hand-written block of the same node gates it: the node's dispatch runs that block only while its flag is true. The model ctrlgen's tests generate, Control's [tools/ctrlgen.tests/target/model](https://github.com/toddsharpe/Control/tree/v1.5.3/tools/ctrlgen.tests/target/model), does this; generated with `-n demo`, its `fc1` runs `BurnoutDetect` only while boosting:
 
 ```cpp
 // build/gen/demo/fc1/fc1.cpp

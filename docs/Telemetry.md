@@ -44,7 +44,7 @@ All integers are little-endian, and each field sits on a multiple of its own siz
 | 30 | 2 | how many fragments the schema has |
 | 32 | 16 | the MD5 of the schema text |
 | 48 | 16 | one fragment of the compressed schema |
-| 64 | | the payload: every device in order, bools last, a byte each |
+| 64 | | the payload: every device in the order its file lists them |
 
 The first 20 bytes are the same in every frame, a command's and a file stream's too. The node's id is its place in the vehicle's `node_id` enum, see [Vehicle](Vehicle.md). The serial is one constant of the runtime for now, `Control::SERIAL`. The sequence number is the cycle time over the period, so it goes up by one each time the telemetry is sent.
 
@@ -54,7 +54,7 @@ A share's frame is the same. A telemetry with a `sample_period` has the first 20
 
 ### Bools
 
-A frame carries its bools after every other device, so a file lists them last. Each takes a byte, and the schema names it `bool:name`. Packing makes a frame smaller and a little slower to pack and unpack, so it suits a link with little to spare. Each telemetry and share chooses for itself, and a listener reads either from the schema.
+A bool takes a byte, wherever its file lists it, and the schema names it `bool:name`.
 
 ### Each cycle
 
@@ -66,7 +66,7 @@ The send block does three things:
 
 ### Splitting
 
-A telemetry too big for one frame is split by the generator. The limit is the service's `max`, or 1400 bytes when it has none. The payload is divided in order, a device whole in one frame and packed bools by the byte, and the one send block sends each part in a frame of its own on the same cycle. The frames are an atomic set: they share the schema, the hash, the cycle time and the sequence number, and each says its place in the set and how many frames the set has. A listener joins their payloads in that order and reads the result as it would one frame's. A set has at most 255 frames.
+A telemetry too big for one frame is split by the generator. The limit is the service's `max`, or 1400 bytes when it has none. The payload is divided in order, a device whole in one frame, and the one send block sends each part in a frame of its own on the same cycle. The frames are an atomic set: they share the schema, the hash, the cycle time and the sequence number, and each says its place in the set and how many frames the set has. A listener joins their payloads in that order and reads the result as it would one frame's. A set has at most 255 frames.
 
 ### Samples
 
@@ -105,7 +105,7 @@ Each frame stands alone, and there is no atomic set. When a period's samples are
 
 ### Overridden fields
 
-A telemetry that carries an overridable field `X` must also carry `X_ctrl`, `X_operator` and `X_override`. See [Commanding](Commanding.md).
+A telemetry that carries an overridable field `X` may also carry `X_ctrl`, `X_operator` and `X_override`. The generator adds none and asks for none. See [Commanding](Commanding.md).
 
 ### Link budget
 

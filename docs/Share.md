@@ -60,7 +60,7 @@ The sender:
 
 1. Returns unless the frame is due: `cycle.time % period == phase`.
 2. Returns unless every gate is true.
-3. Writes the 64-byte header, then each device at its fixed offset. Bools go last, a byte each.
+3. Writes the 64-byte header, then each device at its fixed offset.
 4. Sends the frame.
 
 The receiver:

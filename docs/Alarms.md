@@ -78,7 +78,7 @@ A channel written later in the dispatch is read as last cycle's value.
 
 A number a condition compares against starts as the file writes it, and is overridable like any block output, see [Commanding](Commanding.md): `alarm.falling_1_value2_operator` and `alarm.falling_1_value2_override` set it, and the override given back brings the file's number back. Set the `_operator` before the `_override`, since it starts at 0. The change takes effect one cycle after the command arrives.
 
-A telemetry shows a limit by listing its field with its `_ctrl`, `_operator` and `_override`, as `pyro1`'s does for its `voltage` alarm, below, and the motors' for `overcurrent`. The manifest cannot give one node a limit of its own.
+A telemetry shows a limit by listing its field, as `pyro1`'s does for its `voltage` alarm, below, and the motors' for `overcurrent`. Both list its `_ctrl`, `_operator` and `_override` too. The manifest cannot give one node a limit of its own.
 
 ### One header
 

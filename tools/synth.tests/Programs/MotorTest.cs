@@ -51,12 +51,12 @@ public class MotorTest
 			BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(20), _sequence++);
 			frame[23] = 1;
 			BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(30), 14);
-			MD5.HashData("f32:fc_gnc1.ctrl.pitch;f32:fc_gnc1.ctrl.yaw;f32:fc_gnc1.ctrl.roll;bool:flight.test;bool:flight.control"u8).CopyTo(frame, 32);
+			MD5.HashData("f32:fc_gnc1.ctrl.pitch;f32:fc_gnc1.ctrl.roll;f32:fc_gnc1.ctrl.yaw;bool:flight.control;bool:flight.test"u8).CopyTo(frame, 32);
 			BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(64), _pitch);
-			BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(68), _yaw);
-			BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(72), _roll);
-			frame[76] = (byte)(_test ? 1 : 0);
-			frame[77] = (byte)(_control ? 1 : 0);
+			BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(68), _roll);
+			BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(72), _yaw);
+			frame[76] = (byte)(_control ? 1 : 0);
+			frame[77] = (byte)(_test ? 1 : 0);
 			_wire.Udp(_group, _port, frame);
 			Machine.Schedule(Machine.Now + 10 * Time.Millisecond, Turn);
 		}

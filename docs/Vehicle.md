@@ -43,24 +43,24 @@ A block's hand-written code sits beside its definition, and a build compiles, of
 
 ### Schemas
 
-Control's [tools/schemas](https://github.com/toddsharpe/Control/tree/v1.5.2/tools/schemas) holds a JSON Schema for each kind of file, named for the kind as the file is: `telem.schema.json` is for `<name>_telem.yaml`. An editor that takes schemas for YAML flags a key the kind does not take, and says what each key means, as the file is written. VS Code's YAML extension takes them from the workspace's settings:
+Control's [tools/schemas](https://github.com/toddsharpe/Control/tree/v1.5.3/tools/schemas) holds a JSON Schema for each kind of file, named for the kind as the file is: `telem.schema.json` is for `<name>_telem.yaml`. An editor that takes schemas for YAML flags a key the kind does not take, and says what each key means, as the file is written. VS Code's YAML extension takes them from the workspace's settings:
 
 ```json
 "yaml.schemas": {
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.2/tools/schemas/manifest.schema.json": "**/*_manifest.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.2/tools/schemas/node.schema.json": "**/*_node.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.2/tools/schemas/task.schema.json": "**/*_task.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.2/tools/schemas/block.schema.json": "**/*_block.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.2/tools/schemas/sm.schema.json": "**/*_sm.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.2/tools/schemas/telem.schema.json": "**/*_telem.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.2/tools/schemas/share.schema.json": "**/*_share.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.2/tools/schemas/devices.schema.json": "**/*_devices.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.2/tools/schemas/commands.schema.json": "**/*_commands.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.2/tools/schemas/alarms.schema.json": "**/*_alarms.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.2/tools/schemas/svc.schema.json": "**/*_svc.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.2/tools/schemas/const.schema.json": "**/*_const.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.2/tools/schemas/type.schema.json": "**/*_type.yaml",
-  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.2/tools/schemas/enum.schema.json": "**/*_enum.yaml"
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/manifest.schema.json": "**/*_manifest.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/node.schema.json": "**/*_node.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/task.schema.json": "**/*_task.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/block.schema.json": "**/*_block.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/sm.schema.json": "**/*_sm.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/telem.schema.json": "**/*_telem.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/share.schema.json": "**/*_share.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/devices.schema.json": "**/*_devices.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/commands.schema.json": "**/*_commands.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/alarms.schema.json": "**/*_alarms.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/svc.schema.json": "**/*_svc.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/const.schema.json": "**/*_const.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/type.schema.json": "**/*_type.yaml",
+  "https://raw.githubusercontent.com/toddsharpe/Control/v1.5.3/tools/schemas/enum.schema.json": "**/*_enum.yaml"
 }
 ```
 

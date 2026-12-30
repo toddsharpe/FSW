@@ -12,7 +12,7 @@ namespace Common;
 //A device a ground app's telemetry carries: a blackboard entry by its name and type.
 public sealed record TelemetryDevice(string Name, TypeCode Type);
 
-//A ground app's own telemetry, framed as the runtime frames a node's (docs/Telemetry.md): a frame of devices each cycle, the payload little-endian with its bools last, a byte each, and each frame carrying the next fragment of its schema.
+//A ground app's own telemetry, framed as the runtime frames a node's (docs/Telemetry.md): a frame of devices each cycle, the payload little-endian, a bool a byte, and each frame carrying the next fragment of its schema.
 public sealed class TelemetrySender
 {
 	private readonly ushort _node;
@@ -32,7 +32,7 @@ public sealed class TelemetrySender
 	{
 		_node = node;
 		_period = period;
-		_devices = [.. devices.Where(i => i.Type != TypeCode.bool_), .. devices.Where(i => i.Type == TypeCode.bool_)];
+		_devices = [.. devices];
 		_send = send;
 
 		string text = Text(_devices);

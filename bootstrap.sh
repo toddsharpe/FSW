@@ -7,7 +7,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="https://github.com/toddsharpe/Control"
-tag="${1:-v1.5.2}"
+tag="${1:-v1.5.3}"
 dest="$root/build/control"
 
 case "$(uname -s)-$(uname -m)" in

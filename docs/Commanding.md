@@ -70,7 +70,7 @@ What is not: arrays, a block's state, a machine's own state such as `current_sta
 
 `Mux` is a block of the model, not of the generator: `blocks/Mux_block.yaml` and `blocks/Mux.cpp`. A node with overridable fields and no such block fails the build.
 
-A telemetry that carries `X` must also carry `X_ctrl`, `X_operator` and `X_override`, so a listener can always tell a computed value from an overridden one.
+A telemetry carries only what its file lists. With `X_override` beside `X`, a listener can tell a computed value from an overridden one; `X_ctrl` and `X_operator` say what each would be.
 
 A task takes no commands, so its fields get no overrides.
 
