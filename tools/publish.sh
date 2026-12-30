@@ -6,6 +6,7 @@
 #
 # It takes clang and zlib's headers to link: apt install clang zlib1g-dev.
 set -euo pipefail
+export OPENSSL_FORCE_FIPS_MODE=0
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if ! command -v clang > /dev/null; then

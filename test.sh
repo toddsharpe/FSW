@@ -3,6 +3,7 @@
 # Runs what CI runs: a build of every ground project, every vehicle's nodes built for Linux, for hootl.sh and for the board, then the board's programs and drivers tested on Synth.
 
 set -euo pipefail
+export OPENSSL_FORCE_FIPS_MODE=0
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$root"

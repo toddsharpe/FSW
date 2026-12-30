@@ -4,6 +4,7 @@
 #
 # Usage: ./build.sh [whatever the stm32h7 Makefile takes], as ./build.sh flash, or ./build.sh flash VEHICLE=src/nighthawk/ship for the ship's; ./build.sh clean cleans them all
 set -euo pipefail
+export OPENSSL_FORCE_FIPS_MODE=0
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 target=all
 [ "${1:-}" != clean ] || target=clean
