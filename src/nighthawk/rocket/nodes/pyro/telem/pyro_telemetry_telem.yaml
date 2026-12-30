@@ -25,6 +25,9 @@ devices:
   - { name: alarm.voltage_2_value2_operator, type: f32 }
   - { name: alarm.voltage_2_value2_override, type: bool }
   - { name: alarm.voltage_alarmed, type: bool }
+  - { name: alarm.voltage_perf, type: bool }
+  - { name: alarm.voltage_perf_1_value2, type: f32 }
+  - { name: alarm.voltage_perf_alarmed, type: bool }
   - { name: board.uid, type: "u8[12]" }
   - { name: commands.rx_invalid, type: u32 }
   - { name: commands.rx_rejected, type: u32 }

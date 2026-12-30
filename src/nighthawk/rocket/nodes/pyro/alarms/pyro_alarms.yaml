@@ -18,6 +18,9 @@ alarms:
     when_1:
       - { T: f32, value1: supply.voltage, op: lt, value2: supply_voltage_min, persistence: 10 }
       - { T: f32, value1: supply.voltage, op: gt, value2: supply_voltage_max, persistence: 10 }
+  - name: voltage_perf
+    when_all:
+      - { T: f32, value1: supply.voltage, op: eq, value2: supply_voltage_perf, persistence: 10 }
   - name: late_cycle
     when_all:
       - { T: i64, value1: cycle.latency, op: gt, value2: Period / 2, persistence: 1 }
