@@ -3,6 +3,7 @@ trace: true
 inputs:
   - { name: alarm.fc_link, type: bool }
   - { name: alarm.co_link, type: bool }
+  - { name: alarm.voltage_alarmed, type: bool }
   - { name: fc1.flight.arm, type: bool }
   - { name: fc1.flight.fire, type: bool }
   - { name: pyro_co1.interlock.arm, type: bool }
@@ -16,6 +17,14 @@ triggers:
     when_1:
       - alarm.fc_link == true
       - alarm.co_link == true
+  - name: fault
+    command: FAULT
+    when_all:
+      - alarm.voltage_alarmed == true
+  - name: clear
+    command: CLEAR
+    when_all:
+      - alarm.voltage_alarmed == false
   - name: arm
     command: ARM
     when_all:
@@ -35,20 +44,24 @@ triggers:
       - fc1.flight.fire == true
 states:
   - name: IDLE
-    transitions: { ARM: ARMING }
+    transitions: { ARM: ARMING, FAULT: FAULT }
     sequence:
       - { time: 0, set: { arm: false, fire: false } }
   - name: ARMING
-    transitions: { SAFE: IDLE, ARMED: ARMED }
+    transitions: { SAFE: IDLE, ARMED: ARMED, FAULT: FAULT }
     sequence:
       - { time: 0, set: { arm: true } }
   - name: ARMED
-    transitions: { SAFE: IDLE, FIRE: FIRING }
+    transitions: { SAFE: IDLE, FIRE: FIRING, FAULT: FAULT }
   - name: FIRING
     transitions: { DONE: SPENT }
     sequence:
       - { time: 0, set: { fire: true } }
       - { time: 500_000_000, set: { fire: false }, timeout: DONE }
   - name: SPENT
+    sequence:
+      - { time: 0, set: { arm: false, fire: false } }
+  - name: FAULT
+    transitions: { CLEAR: IDLE }
     sequence:
       - { time: 0, set: { arm: false, fire: false } }
