@@ -34,6 +34,10 @@ jobs:
           ./build.sh
           make -C src/platform/stm32h7 tests -j"$(nproc)"
 
+      # The blocks' unit tests, on this computer.
+      - name: Blocks
+        run: make -C src/platform/linux tests
+
       # Synth's processor against QEMU's, then the drivers and the board's programs on it.
       - name: Synth
         run: dotnet test tools/tools.slnx -c Release --nologo

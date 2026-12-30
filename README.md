@@ -276,14 +276,22 @@ Every telemetry frame carries a piece of its own schema, so a receiver needs not
 ./test.sh
 ```
 
-It builds the ground software, both vehicles for every platform, and Synth, then runs the STM32's drivers and programs on
-Synth. [CI](.github/workflows/ci.yml) does the same on each push to `master`.
+It builds the ground software, both vehicles for every platform, and Synth, then runs the blocks' unit tests on this
+computer, and the STM32's drivers and programs on Synth. [CI](.github/workflows/ci.yml) does the same on each push to
+`master`.
+
+A block sees only its inputs and outputs, so its test is a small program that sets them, calls `Run` and checks what
+changed, as [PidTest.cpp](src/nighthawk/tests/PidTest.cpp) does. Every file in that folder is built and run by:
+
+```
+make -C src/platform/linux tests
+```
 
 ## Layout
 
 | | |
 |---|---|
-| [src/nighthawk/](src/nighthawk) | the nodes: `rocket/` and `ship/`, and beside them the blocks and settings both use |
+| [src/nighthawk/](src/nighthawk) | the nodes: `rocket/` and `ship/`, and beside them the blocks and settings both use, and the blocks' tests |
 | [src/platform/linux/](src/platform/linux) | the Linux platform, and the flight computer's boards |
 | [src/platform/hootl/](src/platform/hootl) | the simulated boards |
 | [src/platform/stm32h7/](src/platform/stm32h7) | the STM32 platform: its drivers, boot chain and boards |

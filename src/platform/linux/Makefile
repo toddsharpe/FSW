@@ -30,7 +30,7 @@ COMPILE = $(CXX) -I$(FOLDER) -I$(COMPANY) -I$(ROOT)/src -I. -I$(CONTROL) -I$(TRE
 
 MAKEFLAGS += --no-builtin-rules
 .PRECIOUS: $(OBJ)/main/%.o
-.PHONY: all model nodes clean FORCE
+.PHONY: all model nodes tests run-tests clean FORCE
 
 define record
 $(shell mkdir -p $(@D))$(file >$@.new,$(1))
@@ -69,6 +69,20 @@ OBJECTS := $(SOURCES:$(FOLDER)/%.cpp=$(OBJ)/vehicle/%.o) $(COMMON_BLOCKS:$(COMPA
 nodes: $(NODES:%=$(EXE)/%)
 	@[ -z "$(NODES)" ] || for f in $(EXE)/* $(OBJ)/main/*; do case " $(NODES:%=$(EXE)/%) $(ALL_NODES:%=$(OBJ)/main/%.o) $(ALL_NODES:%=$(OBJ)/main/%.d) " in *" $$f "*) ;; *) [ ! -f "$$f" ] || rm -f "$$f" ;; esac; done
 
+# The company's unit tests, each a program that stops at the first check that fails, built with the vehicle's model and run.
+TEST_OBJECTS := $(patsubst $(COMPANY)/%.cpp,$(OBJ)/company/%.o,$(wildcard $(COMPANY)/tests/*.cpp))
+TESTS := $(TEST_OBJECTS:$(OBJ)/company/%.o=$(EXE)/%)
+
+tests: model
+	@$(MAKE) --no-print-directory run-tests
+
+run-tests: $(TESTS)
+	@for test in $^; do echo "$${test##*/}"; $$test || exit 1; done
+
+$(EXE)/tests/%: $(OBJ)/company/tests/%.o
+	@mkdir -p $(@D)
+	$(CXX) $^ -o $@
+
 $(EXE)/%: $(OBJ)/main/%.o $(OBJ)/$(BOARDS).a
 	@mkdir -p $(@D)
 	$(CXX) $^ -o $@
@@ -80,7 +94,7 @@ $(OBJ)/$(BOARDS).a: $(OBJECTS) $(OBJ)/$(BOARDS).list
 $(OBJ)/$(BOARDS).list: FORCE
 	$(call record,$(OBJECTS))
 
-$(OBJECTS) $(NODES:%=$(OBJ)/main/%.o): Makefile $(OBJ)/compile.flags
+$(OBJECTS) $(TEST_OBJECTS) $(NODES:%=$(OBJ)/main/%.o): Makefile $(OBJ)/compile.flags
 
 $(OBJ)/compile.flags: FORCE
 	$(call record,$(COMPILE))
@@ -111,4 +125,4 @@ $(OBJ)/vehicle/%.o: $(FOLDER)/%.cpp
 	@mkdir -p $(@D)
 	$(COMPILE) -c $< -o $@
 
--include $(OBJECTS:.o=.d) $(NODES:%=$(OBJ)/main/%.d)
+-include $(OBJECTS:.o=.d) $(TEST_OBJECTS:.o=.d) $(NODES:%=$(OBJ)/main/%.d)
