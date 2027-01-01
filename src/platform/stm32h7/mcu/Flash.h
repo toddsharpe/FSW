@@ -378,8 +378,8 @@ namespace Stm32
 		 * and false means it met one. CFSR's precise bus fault flags are cleared after, so a later fault report reads
 		 * only its own.
 		 *
-		 * `read` runs at FAULTMASK, so never call this from a fault handler; the MPU stands aside there (HFNMIENA
-		 * clear), so `read` may use the stack but touch no SRAM2 and print nothing.
+		 * `read` runs at FAULTMASK with its own data faults ignored too, so never call this from a fault handler, and have
+		 * `read` touch nothing but the bytes and the stack.
 		 *
 		 * @tparam T_read Called once with a pointer to the bytes.
 		 * @param address The first byte.

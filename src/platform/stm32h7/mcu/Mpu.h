@@ -104,6 +104,10 @@ namespace Stm32
 
 	static constexpr uint32_t DMA_MEMORY_SIZE = 128 * 1024;
 
+	static constexpr uint32_t SYSTEM_MEMORY_BASE = 0x1FF00000;
+
+	static constexpr uint32_t SYSTEM_MEMORY_SIZE = 512 * 1024;
+
 	#define STM32_DMA_MEMORY __attribute__((section(".sram2")))
 
 	class Mpu
@@ -114,7 +118,7 @@ namespace Stm32
 		static void Enable()
 		{
 			__DMB();
-			MPU->CTRL.Set<mpu_ctrl_e::PRIVDEFENA, mpu_ctrl_e::ENABLE>();
+			MPU->CTRL.Set<mpu_ctrl_e::PRIVDEFENA, mpu_ctrl_e::HFNMIENA, mpu_ctrl_e::ENABLE>();
 			__DSB();
 			__ISB();
 		}
@@ -135,8 +139,7 @@ namespace Stm32
 			return bits - 1;
 		}
 
-	public:
-		static void MarkUncached()
+		static void mark(const uint32_t tex, const uint32_t ap)
 		{
 			MPU->RNR = mpu_rnr_t::Build(mpu_rnr_t::value_t<mpu_rnr_e::REGION>(T_region));
 			MPU->RBAR = mpu_rbar_t::Build(
@@ -146,14 +149,27 @@ namespace Stm32
 
 			MPU->RASR = mpu_rasr_t::Build(
 				mpu_rasr_t::value_t<mpu_rasr_e::XN>(1),
-				mpu_rasr_t::value_t<mpu_rasr_e::AP>(3),
-				mpu_rasr_t::value_t<mpu_rasr_e::TEX>(1),
+				mpu_rasr_t::value_t<mpu_rasr_e::AP>(ap),
+				mpu_rasr_t::value_t<mpu_rasr_e::TEX>(tex),
 				mpu_rasr_t::value_t<mpu_rasr_e::S>(1),
 				mpu_rasr_t::value_t<mpu_rasr_e::C>(0),
 				mpu_rasr_t::value_t<mpu_rasr_e::B>(0),
 				mpu_rasr_t::value_t<mpu_rasr_e::SRD>(0),
 				mpu_rasr_t::value_t<mpu_rasr_e::SIZE>(size_field()),
 				mpu_rasr_t::value_t<mpu_rasr_e::ENABLE>(1));
+		}
+
+	public:
+		//Normal memory that is never cached, for what a DMA or the other core also uses
+		static void MarkUncached()
+		{
+			mark(1, 3);
+		}
+
+		//Strongly ordered and read-only, so the core reads it only when the program does
+		static void MarkUnspeculated()
+		{
+			mark(0, 5);
 		}
 	};
 }

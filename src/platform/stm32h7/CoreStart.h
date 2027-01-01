@@ -17,6 +17,7 @@ namespace Stm32
 
 		MpuRegion<DMA_MEMORY_BASE, DMA_MEMORY_SIZE>::MarkUncached();
 		MpuRegion<Control::Stm32h7::Ipc::BASE, Control::Stm32h7::Ipc::SIZE, 1>::MarkUncached();
+		MpuRegion<SYSTEM_MEMORY_BASE, SYSTEM_MEMORY_SIZE, 2>::MarkUnspeculated();
 		Mpu::Enable();
 		Cache::Enable();
 
