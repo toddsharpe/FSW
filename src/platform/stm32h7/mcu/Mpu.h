@@ -83,6 +83,32 @@ namespace Stm32
 		ReservedField<3>
 	>;
 
+	//What each means with C and B at 0, as MpuRegion leaves them
+	enum class mpu_tex_t
+	{
+		STRONGLY_ORDERED = 0b000,
+
+		NORMAL_UNCACHED = 0b001,
+
+		DEVICE = 0b010,
+	};
+
+	//PRIV is privileged code, which all of ours is, and USER the rest
+	enum class mpu_ap_t
+	{
+		NO_ACCESS = 0b000,
+
+		PRIV_RW = 0b001,
+
+		PRIV_RW_USER_RO = 0b010,
+
+		ALL_RW = 0b011,
+
+		PRIV_RO = 0b101,
+
+		ALL_RO = 0b110,
+	};
+
 	struct mpu_t
 	{
 		uint32_t TYPE;
@@ -139,7 +165,7 @@ namespace Stm32
 			return bits - 1;
 		}
 
-		static void mark(const uint32_t tex, const uint32_t ap)
+		static void mark(const mpu_tex_t tex, const mpu_ap_t ap)
 		{
 			MPU->RNR = mpu_rnr_t::Build(mpu_rnr_t::value_t<mpu_rnr_e::REGION>(T_region));
 			MPU->RBAR = mpu_rbar_t::Build(
@@ -149,8 +175,8 @@ namespace Stm32
 
 			MPU->RASR = mpu_rasr_t::Build(
 				mpu_rasr_t::value_t<mpu_rasr_e::XN>(1),
-				mpu_rasr_t::value_t<mpu_rasr_e::AP>(ap),
-				mpu_rasr_t::value_t<mpu_rasr_e::TEX>(tex),
+				mpu_rasr_t::value_t<mpu_rasr_e::AP>(static_cast<uint32_t>(ap)),
+				mpu_rasr_t::value_t<mpu_rasr_e::TEX>(static_cast<uint32_t>(tex)),
 				mpu_rasr_t::value_t<mpu_rasr_e::S>(1),
 				mpu_rasr_t::value_t<mpu_rasr_e::C>(0),
 				mpu_rasr_t::value_t<mpu_rasr_e::B>(0),
@@ -163,13 +189,13 @@ namespace Stm32
 		//Normal memory that is never cached, for what a DMA or the other core also uses
 		static void MarkUncached()
 		{
-			mark(1, 3);
+			mark(mpu_tex_t::NORMAL_UNCACHED, mpu_ap_t::ALL_RW);
 		}
 
 		//Strongly ordered and read-only, so the core reads it only when the program does
 		static void MarkUnspeculated()
 		{
-			mark(0, 5);
+			mark(mpu_tex_t::STRONGLY_ORDERED, mpu_ap_t::PRIV_RO);
 		}
 	};
 }
